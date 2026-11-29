@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>商品価格検索アプリ</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      max-width: 500px;
+      margin: 20px auto;
+      padding: 0 15px;
+      background-color: #f4f4f9;
+    }
+    .card {
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+    h1 { font-size: 1.3rem; text-align: center; }
+    input[type="file"], input[type="text"] {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0;
+      box-sizing: border-box;
+      font-size: 1rem;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+    button:hover { background-color: #0056b3; }
+    #result {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 4px;
+      background-color: #e9ecef;
+      font-size: 1.2rem;
+      text-align: center;
+      display: none;
+    }
+    .price { font-size: 1.8rem; font-weight: bold; color: #d9534f; }
+  </style>
+</head>
+<body>
+
+  <h1>商品価格検索</h1>
+
+  <!-- 1. CSV読み込みエリア -->
+  <div class="card">
+    <label><strong>① 価格データ(CSV)を選択</strong></label>
+    <input type="file" id="csvFile" accept=".csv">
+    <div id="fileStatus" style="font-size: 0.9rem; color: green;"></div>
+  </div>
+
+  <!-- 2. 検索エリア -->
+  <div class="card">
+    <label><strong>② 商品コードを入力</strong></label>
+    <input type="text" id="codeInput" placeholder="例: A001">
+    <button onclick="searchPrice()">価格を検索</button>
+
+    <!-- 結果表示 -->
+    <div id="result"></div>
+  </div>
+
+  <script>
+    let productData = [];
+
+    // CSVファイルが選択されたときの処理
+    document.getElementById('csvFile').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const text = event.target.result;
+        parseCSV(text);
+        document.getElementById('fileStatus').textContent = `読み込み完了（${productData.length}件）`;
+      };
+      reader.readAsText(file, 'UTF-8');
+    });
+
+    // CSVテキストをデータに変換
+    function parseCSV(text) {
+      productData = [];
+      const lines = text.trim().split(/\r?\n/);
+      // 1行目(見出し)を飛ばして2行目から処理
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(',');
+        if (cols.length >= 3) {
+          productData.push({
+            code: cols[0].trim(),
+            name: cols[1].trim(),
+            price: cols[2].trim()
+          });
+        }
+      }
+    }
+
+    // 検索ボタンが押されたときの処理
+    function searchPrice() {
+      const inputCode = document.getElementById('codeInput').value.trim();
+      const resultDiv = document.getElementById('result');
+      resultDiv.style.display = 'block';
+
+      if (productData.length === 0) {
+        resultDiv.innerHTML = '先にCSVファイルを読み込んでください。';
+        return;
+      }
+
+      // 大文字・小文字を区別せずに検索
+      const item = productData.find(p => p.code.toLowerCase() === inputCode.toLowerCase());
+
+      if (item) {
+        resultDiv.innerHTML = `
+          <div>${item.name}</div>
+          <div class="price">¥${Number(item.price).toLocaleString()}円</div>
+        `;
+      } else {
+        resultDiv.innerHTML = '該当する商品コードが見つかりません。';
+      }
+    }
+  </script>
+
+</body>
+</html>
