@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>商品価格検索アプリ</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      max-width: 480px;
+      margin: 40px auto;
+      padding: 0 20px;
+      color: #333;
+    }
+    h1 {
+      font-size: 1.4rem;
+      border-bottom: 2px solid #0066cc;
+      padding-bottom: 8px;
+    }
+    .search-box {
+      display: flex;
+      gap: 8px;
+      margin: 20px 0;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 10px;
+      font-size: 1rem;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    button {
+      padding: 10px 20px;
+      font-size: 1rem;
+      background-color: #0066cc;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #0052a3;
+    }
+    .result-box {
+      padding: 16px;
+      background-color: #f4f7f9;
+      border-radius: 6px;
+      min-height: 60px;
+    }
+    .price {
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: #d9534f;
+    }
+    .error {
+      color: #d9534f;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>商品価格検索</h1>
+  <p>商品コードを入力して検索ボタンを押してください。（例: A001, A002, B100）</p>
+
+  <div class="search-box">
+    <input type="text" id="codeInput" placeholder="商品コードを入力 (例: A001)">
+    <button id="searchBtn">検索</button>
+  </div>
+
+  <div class="result-box" id="result">
+    データを読み込み中...
+  </div>
+
+  <script>
+    // CSVファイルのURL
+    const CSV_URL = 'https://ms5106.github.io/sample/prices.csv';
+    let productData = [];
+
+    // ページ読み込み時にCSVデータを取得する
+    async function loadCSV() {
+      const resultDiv = document.getElementById('result');
+      try {
+        const response = await fetch(CSV_URL);
+        if (!response.ok) {
+          throw new Error('CSVファイルの取得に失敗しました');
+        }
+        const csvText = await response.text();
+        productData = parseCSV(csvText);
+        resultDiv.textContent = '準備完了。商品コードを入力してください。';
+      } catch (error) {
+        resultDiv.innerHTML = `<span class="error">エラー: ${error.message}</span>`;
+      }
+    }
+
+    // CSVテキストを配列オブジェクトに変換する関数
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/);
+      const items = [];
+      
+      // 1行目（ヘッダー: code,name,price）を飛ばして2行目から処理
+      for (let i = 1; i < lines.length; i++) {
+        const columns = lines[i].split(',');
+        if (columns.length >= 3) {
+          items.push({
+            code: columns[0].trim(),
+            name: columns[1].trim(),
+            price: Number(columns[2].trim())
+          });
+        }
+      }
+      return items;
+    }
+
+    // 検索処理
+    function searchProduct() {
+      const input = document.getElementById('codeInput').value.trim();
+      const resultDiv = document.getElementById('result');
+
+      if (!input) {
+        resultDiv.innerHTML = '<span class="error">商品コードを入力してください。</span>';
+        return;
+      }
+
+      // 大文字・小文字を区別せずに検索（a001 でも A001 にヒットする）
+      const found = productData.find(item => item.code.toUpperCase() === input.toUpperCase());
+
+      if (found) {
+        resultDiv.innerHTML = `
+          <div>商品名: <strong>${found.name}</strong> (${found.code})</div>
+          <div style="margin-top: 8px;">価格: <span class="price">${found.price.toLocaleString()} 円</span></div>
+        `;
+      } else {
+        resultDiv.innerHTML = `<span class="error">コード「${input}」に該当する商品は見つかりませんでした。</span>`;
+      }
+    }
+
+    // イベントリスナーの設定
+    document.getElementById('searchBtn').addEventListener('click', searchProduct);
+    document.getElementById('codeInput').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') searchProduct();
+    });
+
+    // 初回実行
+    loadCSV();
+  </script>
+
+</body>
+</html>
