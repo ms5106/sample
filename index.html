@@ -87,31 +87,24 @@
   </style>
 </head>
 <body>
-  <main class="app">
-    <h1>商品名検索</h1>
-    <div class="search-row">
-      <input
-        id="keyword"
-        type="search"
-        placeholder="商品名を入力（例：り、バ、さ）"
-        autocomplete="off"
-      />
-      <button id="clearBtn" type="button">クリア</button>
-    </div>
-    <div id="status" class="status">CSVを読み込み中...</div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>商品コード</th>
-            <th>商品名</th>
-            <th class="price">金額</th>
-          </tr>
-        </thead>
-        <tbody id="resultBody"></tbody>
-      </table>
-    </div>
-  </main>
+
+<div class="container">
+  <h1>商品検索</h1>
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="商品名を入力（例：り、バ、化成）" autocomplete="off">
+  </div>
+  <div id="status" class="status">データを読み込み中...</div>
+  <table>
+    <thead>
+      <tr>
+        <th>商品コード</th>
+        <th>商品名</th>
+        <th class="price-header">価格(税込)</th>
+      </tr>
+    </thead>
+    <tbody id="resultBody"></tbody>
+  </table>
+</div>
 
   <script>
     const CSV_URL = "https://ms5106.github.io/sample/prices.csv";
