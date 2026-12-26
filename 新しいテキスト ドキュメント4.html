@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>商品検索アプリ</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      max-width: 820px;
+      margin: 24px auto;
+      padding: 0 16px;
+      color: #222;
+      background: #fafafa;
+    }
+    h1 {
+      font-size: 1.4rem;
+      margin-bottom: 12px;
+    }
+    .search-box {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 1rem;
+      border: 1px solid #bbb;
+      border-radius: 6px;
+      background: #fff;
+    }
+    button {
+      padding: 10px 14px;
+      font-size: 0.95rem;
+      border: 1px solid #bbb;
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #f0f0f0;
+    }
+    .hint {
+      font-size: 0.85rem;
+      color: #555;
+      margin-bottom: 14px;
+    }
+    .status {
+      font-size: 0.9rem;
+      color: #444;
+      margin-bottom: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+    }
+    th {
+      background: #f3f5f7;
+      font-weight: 600;
+    }
+    td.price, th.price {
+      text-align: right;
+      white-space: nowrap;
+    }
+    td.code, th.code {
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <h1>商品検索</h1>
+
+  <div class="search-box">
+    <input
+      id="query"
+      type="text"
+      placeholder="商品名・ひらがな・カタカナを入力"
+      autocomplete="off"
+    />
+    <!-- <button id="clearBtn" type="button">クリア</button> -->
+  </div>
+  <!--
+  <div class="hint">
+    「111」でコード順全件、「999」でアイウエオ順全件を表示します（商品名内の 20kg / 15kg は検索対象外）。
+  </div>
+  -->
+
+  <div id="status" class="status">読み込み中...</div>
+
+  <table>
+    <thead>
+      <tr>
+        <th class="code">商品コード</th>
+        <th>商品名</th>
+        <th class="price">金額</th>
+      </tr>
+    </thead>
+    <tbody id="resultBody"></tbody>
+  </table>
+
+  <script>
+    const CSV_URL = "https://ms5106.github.io/sample/prices_kana.csv";
+
+    const queryInput = document.getElementById("query");
+    // const clearBtn = document.getElementById("clearBtn");
+    const statusEl = document.getElementById("status");
+    const resultBody = document.getElementById("resultBody");
+
+    let items = [];
+
+    // 半角カタカナ -> 全角カタカナ変換マップ
+    const HANKAKU_KANA_MAP = {
+      "ｶﾞ":"ガ","ｷﾞ":"ギ","ｸﾞ":"グ","ｹﾞ":"ゲ","ｺﾞ":"ゴ",
+      "ｻﾞ":"ザ","ｼﾞ":"ジ","ｽﾞ":"ズ","ｾﾞ":"ゼ","ｿﾞ":"ゾ",
+      "ﾀﾞ":"ダ","ﾁﾞ":"ヂ","ﾂﾞ":"ヅ","ﾃﾞ":"デ","ﾄﾞ":"ド",
+      "ﾊﾞ":"バ","ﾋﾞ":"ビ","ﾌﾞ":"ブ","ﾍﾞ":"ベ","ﾎﾞ":"ボ",
+      "ﾊﾟ":"パ","ﾋﾟ":"ピ","ﾌﾟ":"プ","ﾍﾟ":"ペ","ﾎﾟ":"ポ",
+      "ｳﾞ":"ヴ",
+      "ｱ":"ア","ｲ":"イ","ｳ":"ウ","ｴ":"エ","ｵ":"オ",
+      "ｶ":"カ","ｷ":"キ","ｸ":"ク","ｹ":"ケ","ｺ":"コ",
+      "ｻ":"サ","ｼ":"シ","ｽ":"ス","ｾ":"セ","ｿ":"ソ",
+      "ﾀ":"タ","ﾁ":"チ","ﾂ":"ツ","ﾃ":"テ","ﾄ":"ト",
+      "ﾅ":"ナ","ﾆ":"ニ","ﾇ":"ヌ","ﾈ":"ネ","ﾉ":"ノ",
+      "ﾊ":"ハ","ﾋ":"ヒ","ﾌ":"フ","ﾍ":"ヘ","ﾎ":"ホ",
+      "ﾏ":"マ","ﾐ":"ミ","ﾑ":"ム","ﾒ":"メ","ﾓ":"モ",
+      "ﾔ":"ヤ","ﾕ":"ユ","ﾖ":"ヨ",
+      "ﾗ":"ラ","ﾘ":"リ","ﾙ":"ル","ﾚ":"レ","ﾛ":"ロ",
+      "ﾜ":"ワ","ｦ":"ヲ","ﾝ":"ン",
+      "ｧ":"ァ","ｨ":"ィ","ｩ":"ゥ","ｪ":"ェ","ｫ":"ォ",
+      "ｬ":"ャ","ｭ":"ュ","ｮ":"ョ","ｯ":"ッ",
+      "ｰ":"ー","｡":"。","､":"、","｢":"「","｣":"」","･":"・"
+    };
+
+    function hankakuToZenkakuKatakana(str) {
+      let s = str || "";
+      // 濁点・半濁点付きを先に置換
+      s = s.replace(/[ｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾊﾋﾌﾍﾎｳ]ﾞ|[ﾊﾋﾌﾍﾎ]ﾟ/g, m => HANKAKU_KANA_MAP[m] || m);
+      return s.replace(/[\uFF61-\uFF9F]/g, ch => HANKAKU_KANA_MAP[ch] || ch);
+    }
+
+    function hiraganaToKatakana(str) {
+      return (str || "").replace(/[\u3041-\u3096]/g, ch =>
+        String.fromCharCode(ch.charCodeAt(0) + 0x60)
+      );
+    }
+
+    // 検索比較用に「全角カタカナ・小文字英字」へ正規化
+    function normalizeForSearch(str) {
+      return hiraganaToKatakana(hankakuToZenkakuKatakana(str))
+        .toLowerCase()
+        .trim();
+    }
+
+    // 簡易CSVパーサ（ダブルクォーテーション対応）
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let field = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ",") {
+            row.push(field);
+            field = "";
+          } else if (ch === "\r" && next === "\n") {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+            i++;
+          } else if (ch === "\n" || ch === "\r") {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    function formatPrice(val) {
+      const num = Number(String(val).replace(/[,円\s]/g, ""));
+      return Number.isFinite(num) ? num.toLocaleString("ja-JP") : val;
+    }
+
+    function renderRows(list, label) {
+      resultBody.innerHTML = "";
+      const fragment = document.createDocumentFragment();
+
+      for (const item of list) {
+        const tr = document.createElement("tr");
+        const tdCode = document.createElement("td");
+        const tdName = document.createElement("td");
+        const tdPrice = document.createElement("td");
+
+        tdCode.className = "code";
+        tdName.textContent = item.name;
+        tdPrice.className = "price";
+
+        tdCode.textContent = item.code;
+        tdPrice.textContent = formatPrice(item.price);
+
+        tr.append(tdCode, tdName, tdPrice);
+        fragment.appendChild(tr);
+      }
+
+      resultBody.appendChild(fragment);
+      statusEl.textContent = `${label}：${list.length}件`;
+    }
+
+    function updateView() {
+      const raw = queryInput.value.trim();
+
+      if (raw === "") {
+        renderRows([], "キーワードを入力してください");
+        return;
+      }
+
+      if (raw === "111") {
+        const sorted = [...items].sort((a, b) =>
+          a.code.localeCompare(b.code, "ja", { numeric: true, sensitivity: "base" })
+        );
+        renderRows(sorted, "コード順（全商品）");
+        return;
+      }
+
+      if (raw === "999") {
+        const sorted = [...items].sort((a, b) =>
+          a.kanaForSort.localeCompare(b.kanaForSort, "ja")
+        );
+        renderRows(sorted, "アイウエオ順（全商品）");
+        return;
+      }
+
+      const q = normalizeForSearch(raw);
+      const matched = items.filter(item =>
+        item.searchableName.includes(q) || item.searchableKana.includes(q)
+      );
+      renderRows(matched, `「${raw}」の検索結果`);
+    }
+
+    async function loadCSV() {
+      try {
+        const res = await fetch(CSV_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const buf = await res.arrayBuffer();
+        let text = new TextDecoder("utf-8").decode(buf);
+        // Shift_JIS等だった場合の保険
+        if (text.includes("\uFFFD")) {
+          text = new TextDecoder("shift-jis").decode(buf);
+        }
+
+        const rows = parseCSV(text).filter(r => r.some(c => c.trim() !== ""));
+        const dataRows = rows.slice(1); // 1行目はヘッダー
+
+        items = dataRows.map(cols => {
+          const code = (cols[0] || "").trim();
+          const name = (cols[1] || "").trim();
+          const kana = (cols[2] || "").trim();
+          const price = (cols[3] || "").trim();
+
+          // 商品名にある 20kg と 15kg を検索対象から除外
+          const nameExcluded = name.replace(/20kg|15kg/gi, "");
+          const kanaFull = normalizeForSearch(kana);
+
+          return {
+            code,
+            name,
+            price,
+            searchableName: normalizeForSearch(nameExcluded),
+            searchableKana: kanaFull,
+            kanaForSort: kanaFull || normalizeForSearch(name)
+          };
+        });
+
+        renderRows([], `読込完了（全${items.length}件）。検索語を入力してください`);
+      } catch (err) {
+        statusEl.textContent = `CSVの読み込みに失敗しました（CORSやネットワークを確認してください）: ${err.message}`;
+      }
+    }
+
+    queryInput.addEventListener("input", updateView);
+    /*
+    clearBtn.addEventListener("click", () => {
+      queryInput.value = "";
+      updateView();
+      queryInput.focus();
+    });
+    */
+
+    loadCSV();
+  </script>
+</body>
+</html>
